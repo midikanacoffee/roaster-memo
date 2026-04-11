@@ -826,6 +826,15 @@
                 <option value="Other">その他 (Other)</option>
               </select>
             </div>
+            
+            <!-- Past Memo Reference Section -->
+            <div id="bean-history-reference" class="card" style="display: none; border: 2px solid var(--secondary-color); background-color: #fff9f5;">
+              <h3 style="margin-top: 0; font-size: 1.1rem; color: var(--primary-color);">📖 前回の焙煎メモ</h3>
+              <div id="bean-history-content" style="max-height: 300px; overflow-y: auto;">
+                <!-- Content injected via JS -->
+              </div>
+            </div>
+
             <div class="form-group">
               <label>焙煎度</label>
               <select name="roastLevel" id="input-roastLevel">
@@ -1037,6 +1046,7 @@
       let isRunning = false;
       let tempLog = []; // { time: "01:00", temp: 150 }
       let chart;
+      let allRoasts = []; // Store all history globally for reference
 
       // Milestone data
       const milestones = {
@@ -1580,6 +1590,41 @@
       function selectBeanName(name) {
         document.getElementById('input-bean-name').value = name;
         document.getElementById('bean-dropdown-menu').classList.remove('show');
+        updateBeanReference(name);
+      }
+
+      function updateBeanReference(beanName) {
+        const refDiv = document.getElementById('bean-history-reference');
+        const contentDiv = document.getElementById('bean-history-content');
+        
+        if (!beanName || !allRoasts || allRoasts.length === 0) {
+          refDiv.style.display = 'none';
+          return;
+        }
+        
+        const matches = allRoasts.filter(r => r.beanName === beanName);
+        if (matches.length === 0) {
+          refDiv.style.display = 'none';
+          return;
+        }
+        
+        refDiv.style.display = 'block';
+        refDiv.querySelector('h3').innerHTML = `📖 ${beanName} の過去のメモ (${matches.length}回)`;
+        
+        contentDiv.innerHTML = matches.map(m => {
+          let d = 'N/A';
+          try { d = m.date ? new Date(m.date).toLocaleDateString() : 'N/A'; } catch(e){}
+          return `
+            <div style="border-bottom: 1px solid #eee; padding: 12px 0; font-size: 0.9rem;">
+              <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                <span style="font-weight: bold; color: var(--primary-color);">${d}</span>
+                <span style="color: var(--accent-color); font-weight: bold;">${'★'.repeat(m.rating)}${'☆'.repeat(5 - m.rating)}</span>
+              </div>
+              <div style="margin-bottom: 4px;"><strong>焙煎度:</strong> ${m.roastLevel}</div>
+              <div style="white-space: pre-wrap; color: #555; background: #fff; padding: 8px; border-radius: 4px; border: 1px inset #f0f0f0;">${m.memo || '（メモなし）'}</div>
+            </div>
+          `;
+        }).join('');
       }
 
       // --- Origin Dropdown Logic ---
@@ -1668,6 +1713,8 @@
 
         google.script.run
           .withSuccessHandler((roasts) => {
+            allRoasts = roasts; // Store globally
+            
             if (!roasts || roasts.length === 0) {
               list.innerHTML = '<div style="text-align:center;">記録が見つかりません。</div>';
               return;
@@ -1958,6 +2005,11 @@
 
         // Initialize rating UI
         setRating(3);
+
+        // Add input listener for bean name reference
+        document.getElementById('input-bean-name').addEventListener('input', (e) => {
+          updateBeanReference(e.target.value);
+        });
 
         // Close keypad when clicking outside of it
         document.getElementById('keypadModal').addEventListener('click', function (e) {
