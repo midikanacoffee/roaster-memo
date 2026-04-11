@@ -562,6 +562,29 @@
           max-height: 250px;
         }
       }
+
+      /* Star Rating Styles */
+      .star-rating {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+        padding: 5px 0;
+      }
+      .star {
+        font-size: 2.5rem;
+        cursor: pointer;
+        color: #e0e0e0;
+        transition: transform 0.1s, color 0.1s;
+        line-height: 1;
+        user-select: none;
+      }
+      .star:hover {
+        transform: scale(1.15);
+      }
+      .star.active {
+        color: #f1c40f;
+        text-shadow: 0 0 10px rgba(241, 196, 15, 0.3);
+      }
     </style>
   </head>
 
@@ -900,7 +923,14 @@
             </div>
             <div class="form-group">
               <label>評価 (1-5)</label>
-              <input type="number" name="rating" min="1" max="5" value="3" />
+              <div class="star-rating" id="star-rating-container">
+                <span class="star" data-value="1" onclick="setRating(1)">★</span>
+                <span class="star" data-value="2" onclick="setRating(2)">★</span>
+                <span class="star" data-value="3" onclick="setRating(3)">★</span>
+                <span class="star" data-value="4" onclick="setRating(4)">★</span>
+                <span class="star" data-value="5" onclick="setRating(5)">★</span>
+              </div>
+              <input type="hidden" name="rating" id="input-rating" value="3" />
             </div>
             <div class="form-group">
               <label>メモ</label>
@@ -1217,6 +1247,9 @@
 
         document.getElementById('milestone-panel').classList.remove('visible');
 
+        // Reset Rating to default (3)
+        setRating(3);
+
         // Reset Chart
         chart.data.labels = [];
         chart.data.datasets[0].data = [];
@@ -1494,6 +1527,19 @@
           }
         }
         closeKeypad();
+      }
+
+      // --- Rating Logic ---
+      function setRating(val) {
+        document.getElementById('input-rating').value = val;
+        const stars = document.querySelectorAll('#star-rating-container .star');
+        stars.forEach((star, index) => {
+          if (index < val) {
+            star.classList.add('active');
+          } else {
+            star.classList.remove('active');
+          }
+        });
       }
 
       // --- Bean Name Dropdown Logic ---
@@ -1861,6 +1907,9 @@
 
         // Load history implicitly in background to populate the autocomplete datalist
         loadHistory();
+
+        // Initialize rating UI
+        setRating(3);
 
         // Close keypad when clicking outside of it
         document.getElementById('keypadModal').addEventListener('click', function (e) {
