@@ -606,7 +606,17 @@
         <div class="card new-roast-grid">
           <!-- Left / Top Column: Timer & Chart -->
           <div class="chart-col">
-            <h2>⏱️ 焙煎タイマー</h2>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+              <h2 style="margin: 0;">⏱️ 焙煎タイマー</h2>
+              <button
+                id="btn-test-sound"
+                class="btn-secondary"
+                onclick="playBeep()"
+                style="margin: 0; padding: 4px 10px; font-size: 0.8rem; background-color: #9ca3af; width: auto; border-radius: 6px;"
+              >
+                🔔 テスト音
+              </button>
+            </div>
             <div class="timer-display" id="timer">00:00</div>
             <div class="controls">
               <button id="btn-start" class="btn-primary" onclick="startTimer()">
@@ -626,14 +636,6 @@
                 onclick="resetTimer()"
               >
                 リセット
-              </button>
-              <button
-                id="btn-test-sound"
-                class="btn-secondary"
-                onclick="playBeep()"
-                style="background-color: #9ca3af;"
-              >
-                🔔 テスト音
               </button>
             </div>
 
