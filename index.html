@@ -1,0 +1,1872 @@
+<!doctype html>
+<html>
+  <head>
+    <base target="_top" />
+    <meta charset="UTF-8" />
+    <title>RoastMemo</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3"></script>
+    <style>
+      :root {
+        --primary-color: #6f4e37;
+        /* Coffee Brown */
+        --secondary-color: #a67b5b;
+        /* Latte */
+        --bg-color: #f5f5f5;
+        --card-bg: #ffffff;
+        --text-color: #333333;
+        --accent-color: #d2691e;
+        /* Chocolate */
+      }
+
+      body {
+        font-family: "Helvetica Neue", Arial, sans-serif;
+        background-color: var(--bg-color);
+        color: var(--text-color);
+        margin: 0;
+        padding: 20px;
+        display: flex;
+        justify-content: center;
+      }
+
+      .container {
+        width: 100%;
+        max-width: 800px;
+      }
+
+      h1,
+      h2 {
+        color: var(--primary-color);
+        text-align: center;
+      }
+
+      .card {
+        background: var(--card-bg);
+        border-radius: 12px;
+        padding: 20px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        margin-bottom: 20px;
+      }
+
+      /* History Cards */
+      .history-card {
+        cursor: pointer;
+        transition:
+          transform 0.2s,
+          box-shadow 0.2s;
+      }
+
+      .history-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+      }
+
+      .history-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .history-details {
+        display: none;
+        margin-top: 15px;
+        padding-top: 15px;
+        border-top: 1px solid #eee;
+      }
+
+      .history-details-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-bottom: 15px;
+      }
+
+      .history-details-item {
+        font-size: 0.9rem;
+      }
+
+      .history-details-item strong {
+        color: var(--secondary-color);
+        display: block;
+        font-size: 0.8rem;
+      }
+
+      .history-chart-container {
+        position: relative;
+        height: 200px;
+        width: 100%;
+      }
+
+      /* Timer Section */
+      .timer-display {
+        font-size: 4rem;
+        font-weight: bold;
+        text-align: center;
+        margin: 20px 0;
+        font-variant-numeric: tabular-nums;
+        color: var(--primary-color);
+      }
+
+      .controls {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        margin-bottom: 20px;
+      }
+
+      button {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 8px;
+        font-size: 1rem;
+        cursor: pointer;
+        transition: opacity 0.2s;
+      }
+
+      button:active {
+        opacity: 0.8;
+      }
+
+      .btn-primary {
+        background-color: var(--primary-color);
+        color: white;
+      }
+
+      .btn-secondary {
+        background-color: var(--secondary-color);
+        color: white;
+      }
+
+      .btn-danger {
+        background-color: #e74c3c;
+        color: white;
+      }
+
+      /* Form Styles */
+      .form-group {
+        margin-bottom: 15px;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: bold;
+        color: var(--secondary-color);
+      }
+
+      input,
+      select,
+      textarea {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        font-size: 1rem;
+        box-sizing: border-box;
+        font-family: inherit;
+      }
+
+      textarea {
+        resize: vertical;
+        min-height: 80px;
+      }
+
+      /* Chart Container */
+      .chart-container {
+        position: relative;
+        height: 300px;
+        width: 100%;
+        margin-bottom: 20px;
+      }
+
+      /* Input Group with Dropdown */
+      .input-group {
+        display: flex;
+        gap: 5px;
+        position: relative;
+      }
+
+      .input-group input {
+        flex: 1;
+      }
+
+      .dropdown-btn {
+        background-color: #f0f0f0;
+        color: var(--text-color);
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        padding: 10px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 40px;
+      }
+
+      .dropdown-menu {
+        display: none;
+        position: absolute;
+        top: 100%;
+        right: 0;
+        background: white;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        z-index: 100;
+        max-height: 200px;
+        overflow-y: auto;
+        min-width: 200px;
+      }
+
+      .dropdown-menu.show {
+        display: block;
+      }
+
+      .dropdown-item {
+        padding: 10px 15px;
+        cursor: pointer;
+        border-bottom: 1px solid #f0f0f0;
+      }
+
+      .dropdown-item:last-child {
+        border-bottom: none;
+      }
+
+      .dropdown-item:hover {
+        background-color: #f9f9f9;
+        color: var(--primary-color);
+      }
+
+      /* Temp Input List */
+      .temp-inputs {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        max-height: 200px;
+        overflow-y: auto;
+        border: 1px solid #eee;
+        padding: 10px;
+        border-radius: 8px;
+      }
+
+      .temp-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .temp-time {
+        width: 60px;
+        font-weight: bold;
+        flex-shrink: 0;
+      }
+
+      .temp-input-wrapper {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .ror-value {
+        font-size: 0.9rem;
+        font-weight: bold;
+        color: var(--accent-color);
+        min-width: 40px;
+        text-align: right;
+      }
+
+      /* Temp Input Header */
+      .temp-log-header {
+        font-size: 1.1rem;
+        margin: 10px 0 5px 0;
+        color: var(--primary-color);
+        font-weight: bold;
+      }
+
+      /* Tabs */
+      .tabs {
+        display: flex;
+        margin-bottom: 20px;
+        border-bottom: 2px solid #ddd;
+      }
+
+      .tab {
+        padding: 10px 20px;
+        cursor: pointer;
+        font-weight: bold;
+        color: #888;
+      }
+
+      .tab.active {
+        color: var(--primary-color);
+        border-bottom: 2px solid var(--primary-color);
+        margin-bottom: -2px;
+      }
+
+      .tab-content {
+        display: none;
+      }
+
+      .tab-content.active {
+        display: block;
+      }
+
+      /* Loading */
+      #loading {
+        text-align: center;
+        display: none;
+      }
+
+      /* Keypad Modal */
+      .keypad-modal {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 1000;
+        justify-content: center;
+        align-items: center;
+      }
+
+      .keypad-container {
+        background: white;
+        padding: 20px;
+        border-radius: 12px;
+        width: 300px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+      }
+
+      .keypad-display {
+        font-size: 2rem;
+        text-align: right;
+        padding: 10px;
+        background: #f0f0f0;
+        border-radius: 8px;
+        margin-bottom: 15px;
+        min-height: 40px;
+        font-family: monospace;
+        color: var(--primary-color);
+      }
+
+      .keypad-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+
+      .keypad-btn {
+        padding: 15px;
+        font-size: 1.5rem;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        background: #fff;
+        cursor: pointer;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        transition: background 0.1s;
+      }
+
+      .keypad-btn:active {
+        background: #e0e0e0;
+        transform: translateY(1px);
+        box-shadow: none;
+      }
+
+      .keypad-btn.action {
+        background: var(--secondary-color);
+        color: white;
+        border: none;
+      }
+
+      .keypad-btn.enter {
+        background: var(--primary-color);
+        color: white;
+        grid-column: span 3;
+        border: none;
+      }
+
+      /* Milestone Buttons */
+      .milestone-panel {
+        display: none;
+        margin: 12px 0;
+      }
+
+      .milestone-panel.visible {
+        display: block;
+      }
+
+      /* Mobile / Default Adjustments */
+      .milestone-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+        margin-bottom: 6px;
+      }
+      .milestone-grid-bottom {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 4px;
+      }
+
+      .btn-milestone {
+        padding: 10px 6px;
+        font-size: 0.78rem;
+        border: 2px solid;
+        border-radius: 8px;
+        background: #fff;
+        cursor: pointer;
+        transition:
+          background 0.15s,
+          opacity 0.2s;
+        line-height: 1.4;
+        text-align: center;
+      }
+
+      .btn-milestone:disabled {
+        opacity: 0.38;
+        cursor: not-allowed;
+      }
+
+      .btn-milestone .ms-label {
+        font-weight: bold;
+        display: block;
+      }
+
+      .btn-milestone .ms-time {
+        font-size: 0.72rem;
+        color: #555;
+        display: block;
+      }
+
+      .btn-ms-c1s {
+        border-color: #f97316;
+        color: #f97316;
+      }
+
+      .btn-ms-c1s.active {
+        background: #fff7ed;
+      }
+
+      .btn-ms-c1e {
+        border-color: #eab308;
+        color: #eab308;
+      }
+
+      .btn-ms-c1e.active {
+        background: #fefce8;
+      }
+
+      .btn-ms-c2s {
+        border-color: #ef4444;
+        color: #ef4444;
+      }
+
+      .btn-ms-c2s.active {
+        background: #fef2f2;
+      }
+
+      .btn-ms-c2e {
+        border-color: #991b1b;
+        color: #991b1b;
+      }
+
+      .btn-ms-c2e.active {
+        background: #fef2f2;
+      }
+
+      .btn-ms-target {
+        border-color: #6b7280;
+        color: #6b7280;
+        border-style: dashed;
+      }
+
+      .btn-ms-target.active {
+        background: #f9fafb;
+      }
+
+      .target-input-row {
+        display: flex;
+        gap: 4px;
+        justify-content: center;
+        align-items: center;
+        margin: 4px 0;
+      }
+
+      #btn-ms-target-set:disabled {
+        opacity: 0.38;
+        cursor: not-allowed;
+      }
+
+      /* Mobile / Default Adjustments */
+      .milestone-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+        margin-bottom: 6px;
+      }
+      .btn-milestone {
+        padding: 6px 4px;
+      }
+      .btn-milestone .ms-label {
+        font-size: 0.65rem;
+      }
+      .btn-milestone .ms-time {
+        margin-top: 2px;
+      }
+      .milestone-grid-bottom {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 4px;
+      }
+      
+      .chart-container {
+        position: relative;
+        height: 220px; /* Reduced to fit screen better */
+        width: 100%;
+        margin-bottom: 10px;
+      }
+      .timer-display {
+        font-size: 3.5rem;
+        margin: 10px 0;
+      }
+      h2 {
+        margin-top: 5px;
+        margin-bottom: 10px;
+        font-size: 1.3rem;
+      }
+
+      /* iPad Landscape Optimization */
+      @media (min-width: 768px) and (orientation: landscape) {
+        .new-roast-grid {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 20px;
+          align-items: start;
+        }
+        .chart-col {
+          position: sticky;
+          top: 20px;
+        }
+        .timer-display {
+          font-size: 3rem;
+          margin: 10px 0;
+        }
+        .chart-container {
+          height: 350px;
+          margin-bottom: 10px;
+        }
+        .temp-inputs {
+          max-height: 250px;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="container">
+      <h1>☕ RoastMemo</h1>
+
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab('new-roast')">新規焙煎</div>
+        <div class="tab" onclick="switchTab('history')">履歴</div>
+      </div>
+
+      <!-- NEW ROAST TAB -->
+      <div id="new-roast" class="tab-content active">
+        <div class="card new-roast-grid">
+          <!-- Left / Top Column: Timer & Chart -->
+          <div class="chart-col">
+            <h2>⏱️ 焙煎タイマー</h2>
+            <div class="timer-display" id="timer">00:00</div>
+            <div class="controls">
+              <button id="btn-start" class="btn-primary" onclick="startTimer()">
+                スタート
+              </button>
+              <button
+                id="btn-stop"
+                class="btn-danger"
+                onclick="stopTimer()"
+                disabled
+              >
+                ストップ
+              </button>
+              <button
+                id="btn-reset"
+                class="btn-secondary"
+                onclick="resetTimer()"
+              >
+                リセット
+              </button>
+            </div>
+
+            <div class="chart-container">
+              <canvas id="roastChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Right / Bottom Column: Milestones & Temps -->
+          <div class="inputs-col">
+            <div id="milestone-panel" class="milestone-panel">
+              <div class="milestone-grid">
+                <button
+                  type="button"
+                  class="btn-milestone btn-ms-c1s"
+                  id="btn-ms-c1s"
+                  disabled
+                  onclick="recordMilestone('crack1Start')"
+                >
+                  <span class="ms-label">1C S</span>
+                  <span class="ms-time" id="ms-time-crack1Start">--:--</span>
+                </button>
+                <button
+                  type="button"
+                  class="btn-milestone btn-ms-c1e"
+                  id="btn-ms-c1e"
+                  disabled
+                  onclick="recordMilestone('crack1End')"
+                >
+                  <span class="ms-label">1C E</span>
+                  <span class="ms-time" id="ms-time-crack1End">--:--</span>
+                </button>
+                <button
+                  type="button"
+                  class="btn-milestone btn-ms-c2s"
+                  id="btn-ms-c2s"
+                  disabled
+                  onclick="recordMilestone('crack2Start')"
+                >
+                  <span class="ms-label">2C S</span>
+                  <span class="ms-time" id="ms-time-crack2Start">--:--</span>
+                </button>
+                <button
+                  type="button"
+                  class="btn-milestone btn-ms-c2e"
+                  id="btn-ms-c2e"
+                  disabled
+                  onclick="recordMilestone('crack2End')"
+                >
+                  <span class="ms-label">2C E</span>
+                  <span class="ms-time" id="ms-time-crack2End">--:--</span>
+                </button>
+              </div>
+              <div class="milestone-grid-bottom">
+                <div
+                  class="btn-milestone btn-ms-target"
+                  id="btn-ms-target-wrap"
+                  style="display: flex; justify-content: space-around; align-items: center; padding: 4px;"
+                >
+                  <span class="ms-label">Target End</span>
+                  <div class="target-input-row">
+                    <input
+                      type="text"
+                      id="input-target-end"
+                      placeholder="MM:SS"
+                      maxlength="5"
+                      inputmode="numeric"
+                      pattern="[0-9]*"
+                      disabled
+                      oninput="formatTargetInput(this)"
+                      style="
+                        width: 64px;
+                        padding: 4px 6px;
+                        font-size: 0.85rem;
+                        border: 1px solid #9ca3af;
+                        border-radius: 5px;
+                        text-align: center;
+                      "
+                    />
+                    <button
+                      type="button"
+                      id="btn-ms-target-set"
+                      disabled
+                      onclick="setTargetEnd()"
+                      style="
+                        padding: 4px 10px;
+                        font-size: 0.82rem;
+                        background: #6b7280;
+                        color: #fff;
+                        border: none;
+                        border-radius: 5px;
+                        cursor: pointer;
+                      "
+                    >
+                      Set
+                    </button>
+                  </div>
+                  <span class="ms-time" id="ms-time-targetEnd">--:--</span>
+                </div>
+              </div>
+            </div>
+
+            <div id="temp-input-area" style="display: none; margin-top: 10px">
+              <div class="temp-log-header">温度ログ</div>
+              <div class="temp-inputs" id="temp-inputs">
+                <!-- Dynamic inputs will go here -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>📝 焙煎詳細</h2>
+          <form id="roastForm" onsubmit="submitForm(event)">
+            <div class="form-group">
+              <label>豆の名前</label>
+              <div class="input-group">
+                <input
+                  type="text"
+                  name="beanName"
+                  id="input-bean-name"
+                  list="bean-name-options"
+                  required
+                  placeholder="例: エチオピア イルガチェフェ"
+                />
+                <datalist id="bean-name-options">
+                  <!-- Dynamic options will go here -->
+                </datalist>
+                <button
+                  type="button"
+                  class="dropdown-btn"
+                  onclick="toggleBeanDropdown()"
+                >
+                  ▼
+                </button>
+                <div id="bean-dropdown-menu" class="dropdown-menu">
+                  <div
+                    style="
+                      padding: 10px;
+                      color: #888;
+                      text-align: center;
+                      font-size: 0.9rem;
+                    "
+                  >
+                    履歴を読み込み中...
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>生産国/地域</label>
+              <div class="input-group">
+                <input
+                  type="text"
+                  name="origin"
+                  id="input-origin"
+                  list="origin-options"
+                  placeholder="例: エチオピア"
+                />
+                <datalist id="origin-options">
+                  <!-- Dynamic options will go here -->
+                </datalist>
+                <button
+                  type="button"
+                  class="dropdown-btn"
+                  onclick="toggleOriginDropdown()"
+                >
+                  ▼
+                </button>
+                <div id="origin-dropdown-menu" class="dropdown-menu">
+                  <div
+                    style="
+                      padding: 10px;
+                      color: #888;
+                      text-align: center;
+                      font-size: 0.9rem;
+                    "
+                  >
+                    履歴を読み込み中...
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>精製方法</label>
+              <select name="process" id="input-process">
+                <option value="Washed">ウォッシュド (Washed)</option>
+                <option value="Natural">ナチュラル (Natural)</option>
+                <option value="Honey">ハニー (Honey)</option>
+                <option value="Other">その他 (Other)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>焙煎度</label>
+              <select name="roastLevel" id="input-roastLevel">
+                <option value="Light">浅煎り (Light)</option>
+                <option value="Medium-Light">中浅煎り (Medium-Light)</option>
+                <option value="Medium">中煎り (Medium)</option>
+                <option value="Medium-Dark">中深煎り (Medium-Dark)</option>
+                <option value="Dark">深煎り (Dark)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>合計時間</label>
+              <input
+                type="text"
+                name="totalTime"
+                id="input-total-time"
+                readonly
+              />
+            </div>
+            <div class="form-group">
+              <div style="display: flex; gap: 15px">
+                <div style="flex: 1">
+                  <label>気温 (°C)</label>
+                  <input
+                    type="text"
+                    name="weatherTemp"
+                    id="input-weather-temp"
+                    readonly
+                    style="cursor: pointer"
+                    onclick="
+                      openKeypad('input-weather-temp', this.value, false)
+                    "
+                    placeholder="クリックして入力"
+                  />
+                </div>
+                <div style="flex: 1">
+                  <label>天気</label>
+                  <select name="weather" id="input-weather">
+                    <option value="">-- 選択 --</option>
+                    <option value="晴れ">☀️ 晴れ</option>
+                    <option value="曇り">⛅ 曇り</option>
+                    <option value="雨">🌧️ 雨</option>
+                    <option value="雪">❄️ 雪</option>
+                    <option value="その他">その他</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div class="form-group">
+              <div style="display: flex; gap: 15px">
+                <div style="flex: 1">
+                  <label>生豆の重量 (g)</label>
+                  <input
+                    type="text"
+                    name="greenWeight"
+                    id="input-green-weight"
+                    readonly
+                    style="cursor: pointer"
+                    onclick="
+                      openKeypad('input-green-weight', this.value, false)
+                    "
+                    placeholder="クリックして入力"
+                  />
+                </div>
+                <div style="flex: 1">
+                  <label>焙煎後の重量 (g)</label>
+                  <input
+                    type="text"
+                    name="roastedWeight"
+                    id="input-roasted-weight"
+                    readonly
+                    style="cursor: pointer"
+                    onclick="
+                      openKeypad('input-roasted-weight', this.value, false)
+                    "
+                    placeholder="クリックして入力"
+                  />
+                </div>
+                <div style="flex: 1">
+                  <label>歩留まり (%)</label>
+                  <div
+                    id="yield-display"
+                    style="
+                      padding: 10px;
+                      border: 1px solid #ddd;
+                      border-radius: 6px;
+                      background-color: #fafafa;
+                      font-size: 1rem;
+                      color: #555;
+                      height: 100%;
+                      box-sizing: border-box;
+                    "
+                  >
+                    -
+                  </div>
+                  <input type="hidden" name="yieldPct" id="input-yield-pct" />
+                </div>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>フレーバーノート</label>
+              <input
+                type="text"
+                name="flavorNotes"
+                placeholder="例: ベリー、ジャスミン、チョコレート"
+              />
+            </div>
+            <div class="form-group">
+              <label>評価 (1-5)</label>
+              <input type="number" name="rating" min="1" max="5" value="3" />
+            </div>
+            <div class="form-group">
+              <label>メモ</label>
+              <textarea name="memo"></textarea>
+            </div>
+
+            <button type="submit" class="btn-primary" style="width: 100%">
+              焙煎記録を保存
+            </button>
+          </form>
+          <div id="loading">保存中...</div>
+        </div>
+      </div>
+
+      <!-- HISTORY TAB -->
+      <div id="history" class="tab-content">
+        <div id="history-list">
+          <div style="text-align: center; padding: 20px">
+            履歴を読み込み中...
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Keypad Modal -->
+    <div class="keypad-modal" id="keypadModal">
+      <div class="keypad-container">
+        <div class="keypad-display" id="keypadDisplay"></div>
+        <div class="keypad-grid">
+          <button type="button" class="keypad-btn" onclick="keypadInput('1')">
+            1
+          </button>
+          <button type="button" class="keypad-btn" onclick="keypadInput('2')">
+            2
+          </button>
+          <button type="button" class="keypad-btn" onclick="keypadInput('3')">
+            3
+          </button>
+          <button type="button" class="keypad-btn" onclick="keypadInput('4')">
+            4
+          </button>
+          <button type="button" class="keypad-btn" onclick="keypadInput('5')">
+            5
+          </button>
+          <button type="button" class="keypad-btn" onclick="keypadInput('6')">
+            6
+          </button>
+          <button type="button" class="keypad-btn" onclick="keypadInput('7')">
+            7
+          </button>
+          <button type="button" class="keypad-btn" onclick="keypadInput('8')">
+            8
+          </button>
+          <button type="button" class="keypad-btn" onclick="keypadInput('9')">
+            9
+          </button>
+          <button
+            type="button"
+            class="keypad-btn action"
+            onclick="keypadInput('C')"
+          >
+            C
+          </button>
+          <button type="button" class="keypad-btn" onclick="keypadInput('0')">
+            0
+          </button>
+          <button
+            type="button"
+            class="keypad-btn action"
+            onclick="keypadInput('DEL')"
+          >
+            ⌫
+          </button>
+          <button
+            type="button"
+            class="keypad-btn enter"
+            onclick="keypadEnter()"
+          >
+            OK
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // --- Global Configuration (Injected from config.gs via code.gs) ---
+      const CONFIG = <?!= JSON.stringify(appConfig || {}) ?>;
+
+      // --- Timer & Chart Logic ---
+      let timerInterval;
+      let seconds = 0;
+      let isRunning = false;
+      let tempLog = []; // { time: "01:00", temp: 150 }
+      let chart;
+
+      // Milestone data
+      const milestones = {
+        crack1Start: null,
+        crack1End: null,
+        crack2Start: null,
+        crack2End: null,
+        targetEnd: null
+      };
+
+      const MILESTONE_CONFIG = {
+        crack1Start: { label: '1C Start', color: '#F97316', dash: [] },
+        crack1End: { label: '1C End', color: '#EAB308', dash: [] },
+        crack2Start: { label: '2C Start', color: '#EF4444', dash: [] },
+        crack2End: { label: '2C End', color: '#991B1B', dash: [] },
+        targetEnd: { label: 'Target', color: '#6B7280', dash: [6, 4] }
+      };
+
+      // Audio Context for Beep
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      let wakeLock = null;
+      let timerStartTime = null;
+
+      async function requestWakeLock() {
+        try {
+          if ('wakeLock' in navigator) {
+            wakeLock = await navigator.wakeLock.request('screen');
+            wakeLock.addEventListener('release', () => {
+              console.log('Wake Lock was released');
+            });
+          }
+        } catch (err) {
+          console.error(`${err.name}, ${err.message}`);
+        }
+      }
+
+      function releaseWakeLock() {
+        if (wakeLock !== null) {
+          wakeLock.release()
+            .then(() => {
+              wakeLock = null;
+            });
+        }
+      }
+
+      document.addEventListener('visibilitychange', async () => {
+        if (wakeLock !== null && document.visibilityState === 'visible') {
+          requestWakeLock();
+        }
+      });
+
+      function playBeep() {
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+
+        // 3 short beeps
+        const beepCount = 3;
+        const beepDuration = 0.1; // 100ms
+        const beepInterval = 0.1; // 100ms
+
+        const volume = (typeof CONFIG !== 'undefined' && CONFIG.alarmVolume !== undefined) ? CONFIG.alarmVolume : 1.0;
+
+        for (let i = 0; i < beepCount; i++) {
+          const startTime = audioCtx.currentTime + i * (beepDuration + beepInterval);
+
+          const oscillator = audioCtx.createOscillator();
+          const gainNode = audioCtx.createGain();
+
+          oscillator.connect(gainNode);
+          gainNode.connect(audioCtx.destination);
+
+          // Use a triangle or sawtooth wave for better audibility at lower frequencies
+          oscillator.type = 'triangle';
+          oscillator.frequency.setValueAtTime(600, startTime);
+
+          // Envelope to prevent clicking sounds
+          gainNode.gain.setValueAtTime(0, startTime);
+          gainNode.gain.linearRampToValueAtTime(volume, startTime + 0.01);
+          gainNode.gain.setValueAtTime(volume, startTime + beepDuration - 0.01);
+          gainNode.gain.linearRampToValueAtTime(0, startTime + beepDuration);
+
+          oscillator.start(startTime);
+          oscillator.stop(startTime + beepDuration);
+        }
+      }
+
+      function initChart() {
+        const ctx = document.getElementById('roastChart').getContext('2d');
+        chart = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: [],
+            datasets: [{
+              label: '温度 (°C)',
+              data: [],
+              borderColor: '#D2691E',
+              tension: 0.4,
+              fill: false
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: { beginAtZero: false }
+            },
+            plugins: {
+              annotation: {
+                annotations: {}
+              }
+            }
+          }
+        });
+      }
+
+      function startTimer() {
+        if (isRunning) return;
+
+        // Ensure audio context is unlocked
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        // Play a tiny silent sound to properly unlock audio context on mobile
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        gain.gain.value = 0;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.01);
+
+        requestWakeLock();
+
+        isRunning = true;
+        document.getElementById('btn-start').disabled = true;
+        document.getElementById('btn-stop').disabled = false;
+        document.getElementById('temp-input-area').style.display = 'block';
+        // Show milestone panel and enable buttons
+        document.getElementById('milestone-panel').classList.add('visible');
+        // Enable non-target buttons
+        ['crack1Start', 'crack1End', 'crack2Start', 'crack2End'].forEach(key => {
+          const btn = document.getElementById(MS_BTN_ID[key]);
+          if (btn) btn.disabled = false;
+        });
+        // Enable Target End input + Set button
+        document.getElementById('input-target-end').disabled = false;
+        document.getElementById('btn-ms-target-set').disabled = false;
+
+        // Initial chart setup if empty
+        if (chart.data.labels.length === 0) {
+          addTempInput(0); // 00:00
+        }
+
+        timerStartTime = Date.now() - (seconds * 1000);
+
+        timerInterval = setInterval(() => {
+          const expectedSeconds = Math.floor((Date.now() - timerStartTime) / 1000);
+
+          // Determine how many seconds have passed since the last update
+          // (usually 1, but could be more if the tab was backgrounded)
+          for (let s = seconds + 1; s <= expectedSeconds; s++) {
+            seconds = s;
+            updateTimerDisplay();
+
+            // Every 60 seconds
+            if (seconds % 60 === 0) {
+              playBeep();
+              addTempInput(seconds);
+            }
+          }
+        }, 1000);
+      }
+
+      function stopTimer() {
+        if (!isRunning) return;
+        clearInterval(timerInterval);
+        isRunning = false;
+        releaseWakeLock();
+        document.getElementById('btn-start').disabled = false;
+        document.getElementById('btn-stop').disabled = true;
+
+        // Fill Total Time
+        document.getElementById('input-total-time').value = formatTime(seconds);
+
+        // Confirm save immediately after stopping
+        setTimeout(() => {
+          if (confirm("焙煎お疲れ様でした！ \n焙煎記録（温度やマイルストーン）を保存メモに残しますか？\n（[OK]を押すと入力欄へ移動します）")) {
+            // Scroll down to the form
+            document.getElementById('roastForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        }, 100);
+      }
+
+      function resetTimer() {
+        stopTimer();
+        releaseWakeLock();
+        seconds = 0;
+        timerStartTime = null;
+        updateTimerDisplay();
+        tempLog = [];
+        document.getElementById('temp-inputs').innerHTML = '';
+        document.getElementById('temp-input-area').style.display = 'none';
+
+        // Reset milestones
+        ['crack1Start', 'crack1End', 'crack2Start', 'crack2End'].forEach(key => {
+          milestones[key] = null;
+          const btn = document.getElementById(MS_BTN_ID[key]);
+          if (btn) { btn.classList.remove('active'); btn.disabled = true; }
+          const timeEl = document.getElementById('ms-time-' + key);
+          if (timeEl) timeEl.textContent = '--:--';
+        });
+        // Reset Target End
+        milestones.targetEnd = null;
+        document.getElementById('input-target-end').value = '';
+        document.getElementById('input-target-end').disabled = true;
+        document.getElementById('btn-ms-target-set').disabled = true;
+        document.getElementById('btn-ms-target-wrap').classList.remove('active');
+        document.getElementById('ms-time-targetEnd').textContent = '--:--';
+
+        document.getElementById('milestone-panel').classList.remove('visible');
+
+        // Reset Chart
+        chart.data.labels = [];
+        chart.data.datasets[0].data = [];
+        chart.options.plugins.annotation.annotations = {};
+        chart.update();
+      }
+
+      function updateTimerDisplay() {
+        document.getElementById('timer').innerText = formatTime(seconds);
+      }
+
+      function formatTime(sec) {
+        const m = Math.floor(sec / 60).toString().padStart(2, '0');
+        const s = (sec % 60).toString().padStart(2, '0');
+        return `${m}:${s}`;
+      }
+
+      // --- Milestone Logic ---
+      const MS_BTN_ID = {
+        crack1Start: 'btn-ms-c1s',
+        crack1End: 'btn-ms-c1e',
+        crack2Start: 'btn-ms-c2s',
+        crack2End: 'btn-ms-c2e'
+        // targetEnd is handled separately via text input
+      };
+
+      function recordMilestone(key) {
+        if (!isRunning) return;
+        const timeStr = formatTime(seconds);
+        milestones[key] = timeStr;
+        playBeep();
+
+        // Update button appearance
+        const btn = document.getElementById(MS_BTN_ID[key]);
+        if (btn) btn.classList.add('active');
+        const timeEl = document.getElementById('ms-time-' + key);
+        if (timeEl) timeEl.textContent = timeStr;
+
+        updateMilestoneAnnotation(key, timeStr);
+      }
+
+      // Target End: set from manual text input (MM:SS)
+      function formatTargetInput(input) {
+        // Auto-insert colon after 2 digits
+        let v = input.value.replace(/[^0-9]/g, '');
+        if (v.length > 2) v = v.slice(0, 2) + ':' + v.slice(2, 4);
+        input.value = v;
+      }
+
+      function setTargetEnd() {
+        const val = document.getElementById('input-target-end').value.trim();
+        const match = val.match(/^(\d{2}):(\d{2})$/);
+        if (!match) {
+          alert('時刻をMM:SS形式で入力してください（例: 09:30）');
+          return;
+        }
+        const timeStr = val;
+        milestones.targetEnd = timeStr;
+        document.getElementById('btn-ms-target-wrap').classList.add('active');
+        document.getElementById('ms-time-targetEnd').textContent = timeStr;
+
+        // Extend chart X-axis labels to cover target time (add minute marks with null data)
+        const targetMinutes = parseInt(match[1]) + (parseInt(match[2]) > 0 ? 1 : 0);
+        const currentMaxIndex = chart.data.labels.length - 1;
+        for (let m = currentMaxIndex + 1; m <= targetMinutes; m++) {
+          const label = formatTime(m * 60);
+          if (!chart.data.labels.includes(label)) {
+            chart.data.labels.push(label);
+            chart.data.datasets[0].data.push(null); // null = no line drawn
+          }
+        }
+
+        updateMilestoneAnnotation('targetEnd', timeStr);
+        playBeep();
+      }
+
+      function updateMilestoneAnnotation(key, timeStr) {
+        const cfg = MILESTONE_CONFIG[key];
+
+        // Convert timeStr (MM:SS) to fractional index on the category scale (60s per division)
+        const parts = timeStr.split(':');
+        const totalSeconds = parseInt(parts[0]) * 60 + parseInt(parts[1]);
+        const xVal = totalSeconds / 60; // e.g. 05:33 → 5.55
+
+        chart.options.plugins.annotation.annotations[key] = {
+          type: 'line',
+          scaleID: 'x',
+          value: xVal,
+          borderColor: cfg.color,
+          borderWidth: 2,
+          borderDash: cfg.dash,
+          label: {
+            display: true,
+            content: cfg.label + ' ' + timeStr,
+            position: 'start',
+            backgroundColor: cfg.color,
+            color: '#fff',
+            font: { size: 10 },
+            padding: 4
+          }
+        };
+        chart.update('none');
+      }
+
+      function renderTempInputsReverse() {
+        const container = document.getElementById("temp-inputs");
+        container.innerHTML = "";
+
+        // tempLog is sorted ascending by time for internal/chart use.
+        // We reverse it for UI display so newest (latest time) is at top.
+        const reversedLog = [...tempLog].reverse();
+
+        reversedLog.forEach((log) => {
+          const row = document.createElement("div");
+          row.className = "temp-row";
+          const timeStr = log.time;
+          const inputId = `temp-input-${timeStr.replace(":", "-")}`;
+          const rorId = `ror-${timeStr.replace(":", "-")}`;
+
+          row.innerHTML = `
+              <span class="temp-time">${timeStr}</span>
+              <div class="temp-input-wrapper">
+                <input type="text" id="${inputId}" placeholder="クリックして入力" readonly style="cursor: pointer;" onclick="openKeypad('${inputId}', this.value, true)" value="${log.temp || ""}">
+                <span class="ror-value" id="${rorId}"></span>
+              </div>
+            `;
+          container.append(row);
+        });
+
+        // Update all RoR values
+        tempLog.forEach((log) => {
+          updateRorDisplay(log.time);
+        });
+      }
+
+      function updateRorDisplay(time) {
+        const timeParts = time.split(":");
+        let prevMin = parseInt(timeParts[0]) - 1;
+        let rorContent = "";
+        const currentLog = tempLog.find((t) => t.time === time);
+
+        if (prevMin >= 0 && currentLog && currentLog.temp) {
+          const prevTimeStr = formatTime(prevMin * 60 + parseInt(timeParts[1]));
+          const prevLog = tempLog.find((t) => t.time === prevTimeStr);
+          if (prevLog && !isNaN(prevLog.temp) && !isNaN(currentLog.temp)) {
+            const ror = parseFloat(currentLog.temp) - parseFloat(prevLog.temp);
+            rorContent = (ror > 0 ? "+" : "") + Math.round(ror * 10) / 10;
+          }
+        }
+        const rorEl = document.getElementById(`ror-${time.replace(":", "-")}`);
+        if (rorEl) rorEl.textContent = rorContent;
+      }
+
+      function addTempInput(sec) {
+        const timeStr = formatTime(sec);
+
+        // Ensure entry exists
+        if (!tempLog.find((t) => t.time === timeStr)) {
+          tempLog.push({ time: timeStr, temp: "" });
+        }
+
+        // Keep sorted ascending for logic
+        tempLog.sort((a, b) => a.time.localeCompare(b.time));
+
+        // Re-render UI descending
+        renderTempInputsReverse();
+
+        // Scroll to top
+        const container = document.getElementById("temp-inputs");
+        container.scrollTop = 0;
+      }
+
+      function updateChart(time, temp) {
+        // Update tempLog array (Sort it immediately)
+        const existingIdx = tempLog.findIndex((t) => t.time === time);
+        if (existingIdx !== -1) {
+          tempLog[existingIdx].temp = temp;
+        } else {
+          tempLog.push({ time, temp });
+        }
+
+        // Sort tempLog by time ascending for charting
+        tempLog.sort((a, b) => {
+          return a.time.localeCompare(b.time);
+        });
+
+        // Update RoR in UI
+        updateRorDisplay(time);
+
+        // Completely rebuild chart's labels and dataset based on sorted tempLog
+        chart.data.labels = tempLog.map((t) => t.time);
+        chart.data.datasets[0].data = tempLog.map((t) => t.temp);
+
+        // If there's a target end set, we may need to make sure the labels extend to it
+        if (milestones.targetEnd) {
+          const match = milestones.targetEnd.match(/^(\d{2}):(\d{2})$/);
+          if (match) {
+            const targetMinutes = parseInt(match[1]) + (parseInt(match[2]) > 0 ? 1 : 0);
+            const currentMaxTimeStr = chart.data.labels[chart.data.labels.length - 1] || '00:00';
+            const maxParts = currentMaxTimeStr.split(':');
+            const maxMinutes = parseInt(maxParts[0]);
+
+            for (let m = maxMinutes + 1; m <= targetMinutes; m++) {
+              const label = formatTime(m * 60);
+              if (!chart.data.labels.includes(label)) {
+                chart.data.labels.push(label);
+                chart.data.datasets[0].data.push(null);
+              }
+            }
+          }
+        }
+
+        chart.update();
+      }
+
+      function calculateYield() {
+        const green = parseFloat(document.getElementById('input-green-weight').value);
+        const roasted = parseFloat(document.getElementById('input-roasted-weight').value);
+        const yieldDisplay = document.getElementById('yield-display');
+        const yieldInput = document.getElementById('input-yield-pct');
+
+        if (!isNaN(green) && !isNaN(roasted) && green > 0) {
+          const pct = ((roasted / green) * 100).toFixed(1);
+          yieldDisplay.innerText = pct + '%';
+          yieldInput.value = pct;
+        } else {
+          yieldDisplay.innerText = '-';
+          yieldInput.value = '';
+        }
+      }
+
+      // --- Keypad Logic ---
+      let activeInputTarget = null;
+      let isActiveTemp = false;
+      let keypadValue = "";
+
+      function openKeypad(targetId, currentValue, isTemp = true) {
+        activeInputTarget = targetId;
+        isActiveTemp = isTemp;
+        keypadValue = currentValue || "";
+        document.getElementById('keypadDisplay').innerText = keypadValue;
+        document.getElementById('keypadModal').style.display = 'flex';
+      }
+
+      function closeKeypad() {
+        document.getElementById('keypadModal').style.display = 'none';
+        activeInputTarget = null;
+      }
+
+      function keypadInput(val) {
+        if (val === 'C') {
+          keypadValue = "";
+        } else if (val === 'DEL') {
+          keypadValue = keypadValue.slice(0, -1);
+        } else if (val === '.') {
+          if (!keypadValue.includes('.')) keypadValue += val;
+        } else {
+          keypadValue += val;
+        }
+        document.getElementById('keypadDisplay').innerText = keypadValue;
+      }
+
+      function keypadEnter() {
+        if (activeInputTarget !== null) {
+          const inputElem = document.getElementById(activeInputTarget);
+          if (inputElem) {
+            inputElem.value = keypadValue;
+
+            if (isActiveTemp) {
+              const timeStr = activeInputTarget.replace('temp-input-', '').replace('-', ':');
+              updateChart(timeStr, keypadValue);
+            } else {
+              calculateYield();
+            }
+          }
+        }
+        closeKeypad();
+      }
+
+      // --- Bean Name Dropdown Logic ---
+      function toggleBeanDropdown() {
+        const menu = document.getElementById('bean-dropdown-menu');
+        menu.classList.toggle('show');
+      }
+
+      function selectBeanName(name) {
+        document.getElementById('input-bean-name').value = name;
+        document.getElementById('bean-dropdown-menu').classList.remove('show');
+      }
+
+      // --- Origin Dropdown Logic ---
+      function toggleOriginDropdown() {
+        const menu = document.getElementById('origin-dropdown-menu');
+        menu.classList.toggle('show');
+      }
+
+      function selectOrigin(name) {
+        document.getElementById('input-origin').value = name;
+        document.getElementById('origin-dropdown-menu').classList.remove('show');
+      }
+
+      // Close dropdown when clicking outside
+      document.addEventListener('click', function (e) {
+        const beanMenu = document.getElementById('bean-dropdown-menu');
+        const originMenu = document.getElementById('origin-dropdown-menu');
+
+        if (e.target.closest('.dropdown-btn') === null) {
+          if (beanMenu && beanMenu.classList.contains('show') && !beanMenu.contains(e.target)) {
+            beanMenu.classList.remove('show');
+          }
+          if (originMenu && originMenu.classList.contains('show') && !originMenu.contains(e.target)) {
+            originMenu.classList.remove('show');
+          }
+        }
+      });
+
+      // --- Tabs & Form Logic ---
+      function switchTab(tabId) {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+
+        document.querySelector(`.tab[onclick="switchTab('${tabId}')"]`).classList.add('active');
+        document.getElementById(tabId).classList.add('active');
+
+        if (tabId === 'history') {
+          loadHistory();
+        }
+      }
+
+      function submitForm(e) {
+        e.preventDefault();
+        const form = e.target;
+        const formData = new FormData(form);
+        const data = Object.fromEntries(formData.entries());
+
+        data.tempLog = tempLog; // Add the logged temperatures
+        data.milestones = milestones; // Add milestone data
+
+        document.getElementById('loading').style.display = 'block';
+
+        // Call GAS function
+        google.script.run
+          .withSuccessHandler(() => {
+            alert('正常に保存されました！');
+            document.getElementById('loading').style.display = 'none';
+            form.reset();
+            resetTimer();
+            // Reload settings and UI
+            if (typeof google.script.run.getAppConfig !== 'undefined') {
+              google.script.run.withSuccessHandler(config => {
+                if (config) {
+                  if (config.defaultProcess) {
+                    document.getElementById('input-process').value = config.defaultProcess;
+                  }
+                  if (config.defaultRoastLevel) {
+                    document.getElementById('input-roastLevel').value = config.defaultRoastLevel;
+                  }
+                }
+              }).getAppConfig();
+            } else {
+               window.location.reload();
+            }
+          })
+          .withFailureHandler((err) => {
+            alert('エラー: ' + err);
+            document.getElementById('loading').style.display = 'none';
+          })
+          .saveRoast(data);
+      }
+
+      function loadHistory() {
+        const list = document.getElementById('history-list');
+        list.innerHTML = '<div style="text-align:center;">読み込み中...</div>';
+
+        google.script.run
+          .withSuccessHandler((roasts) => {
+            if (!roasts || roasts.length === 0) {
+              list.innerHTML = '<div style="text-align:center;">記録が見つかりません。</div>';
+              return;
+            }
+
+            // ---------- Populate Autocomplete (Distinct Bean Names) ----------
+            const beanNames = roasts.map(r => r.beanName).filter(name => name);
+            const uniqueBeanNames = [...new Set(beanNames)];
+
+            // Datalist setup
+            const datalist = document.getElementById('bean-name-options');
+            if (datalist) {
+              datalist.innerHTML = uniqueBeanNames.map(name => `<option value="${name}">`).join('');
+            }
+
+            // Dropdown setup
+            const dropdownMenu = document.getElementById('bean-dropdown-menu');
+            if (dropdownMenu) {
+              if (uniqueBeanNames.length > 0) {
+                dropdownMenu.innerHTML = uniqueBeanNames.map(name =>
+                  `<div class="dropdown-item" onclick="selectBeanName('${name.replace(/'/g, "\\'")}')">${name}</div>`
+                ).join('');
+              } else {
+                dropdownMenu.innerHTML = '<div style="padding: 10px; color: #888; text-align: center; font-size: 0.9rem;">履歴がありません</div>';
+              }
+            }
+
+            // ---------- Populate Autocomplete (Distinct Origins) ----------
+            const origins = roasts.map(r => r.origin).filter(origin => origin);
+            const uniqueOrigins = [...new Set(origins)];
+
+            // Datalist setup
+            const originDatalist = document.getElementById('origin-options');
+            if (originDatalist) {
+              originDatalist.innerHTML = uniqueOrigins.map(origin => `<option value="${origin}">`).join('');
+            }
+
+            // Dropdown setup
+            const originDropdownMenu = document.getElementById('origin-dropdown-menu');
+            if (originDropdownMenu) {
+              if (uniqueOrigins.length > 0) {
+                originDropdownMenu.innerHTML = uniqueOrigins.map(origin =>
+                  `<div class="dropdown-item" onclick="selectOrigin('${origin.replace(/'/g, "\\'")}')">${origin}</div>`
+                ).join('');
+              } else {
+                originDropdownMenu.innerHTML = '<div style="padding: 10px; color: #888; text-align: center; font-size: 0.9rem;">履歴がありません</div>';
+              }
+            }
+
+            // ---------- Render History List ----------
+            let html = '';
+
+            // Helper for formatting time that might come as ISO Date String
+            const formatTotalTime = (timeVal) => {
+              if (!timeVal) return '-';
+              // If it's an ISO string (like 1899-12-30T08:10:00.000Z), extract HH:MM string and convert to MM:SS if it was meant to be MM:SS
+              if (typeof timeVal === 'string' && timeVal.includes('T')) {
+                try {
+                  const dateObj = new Date(timeVal);
+                  // In GAS, time values (e.g. 10:00) often get parsed as 1899-12-30 time.
+                  // Getting the UTC time or local time properly:
+                  const h = dateObj.getUTCHours();
+                  const m = dateObj.getUTCMinutes();
+                  const s = dateObj.getUTCSeconds();
+                  // Since totalTime is MM:SS, if GAS interpreted it as HH:mm:00,
+                  // e.g. "10:00" -> 10 hours 0 minutes. This is common when formatting as duration in Sheets.
+                  // Assuming MM:SS input was interpreted as HH:MM by Sheets
+                  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+                } catch (e) {
+                  return timeVal;
+                }
+              }
+              return timeVal;
+            };
+
+            roasts.forEach((r, index) => {
+              let dateStr = '';
+              try {
+                dateStr = r.date ? new Date(r.date).toLocaleDateString() : 'N/A';
+              } catch (e) {
+                dateStr = 'N/A';
+              }
+              const tempLogJson = encodeURIComponent(JSON.stringify(r.tempLog || []));
+
+              html += `
+                <div class="card history-card" id="history-card-${index}">
+                  <div class="history-header" onclick="toggleHistoryDetails(${index}, '${tempLogJson}')" style="cursor: pointer;">
+                    <div>
+                      <h3 style="margin: 0; color: var(--primary-color)">${r.beanName}</h3>
+                      <small style="color:#888;">${dateStr}</small>
+                    </div>
+                    <div style="text-align: right">
+                      <div style="color: var(--accent-color); font-weight: bold;">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</div>
+                      <small>${r.roastLevel}</small>
+                    </div>
+                  </div>
+
+                  <div class="history-details" id="history-details-${index}">
+                    <div class="history-details-grid">
+                      <div class="history-details-item"><strong>生産国/地域</strong> ${r.origin || '-'}</div>
+                      <div class="history-details-item"><strong>精製方法</strong> ${r.process || '-'}</div>
+                      <div class="history-details-item"><strong>生豆重量</strong> ${r.greenWeight ? r.greenWeight + 'g' : '-'}</div>
+                      <div class="history-details-item">
+                        <strong>焙煎後重量</strong>
+                        <div style="display:inline-flex; align-items:center; gap:5px;">
+                          <input type="text" id="hist-roasted-${index}" value="${r.roastedWeight || ''}" readonly style="width:100px; padding:6px 10px; cursor:pointer;" placeholder="未入力" onclick="openKeypad('hist-roasted-${index}', this.value, false)"> g
+                        </div>
+                      </div>
+                      <div class="history-details-item" id="hist-yield-row-${index}"><strong>歩留まり</strong> ${r.yieldPctStr ? r.yieldPctStr + '%' : '-'}</div>
+                      <div class="history-details-item"><strong>合計時間</strong> ${formatTotalTime(r.totalTime)}</div>
+                      <div class="history-details-item"><strong>フレーバー</strong> ${r.flavorNotes || '-'}</div>
+                    </div>
+
+                    <div class="history-details-item" style="margin-bottom: 15px;">
+                      <div style="margin-bottom: 5px;"><strong>メモ</strong></div>
+                      <textarea id="hist-memo-${index}" style="width:100%; height:60px; padding:5px; border:1px solid #ccc; border-radius:4px; font-family:inherit; resize:vertical;">${r.memo || ''}</textarea>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-top: 1px solid #eee; padding-top: 15px;">
+                      <button type="button" class="btn-secondary" onclick="closeHistoryDetails(${index})" style="padding: 6px 16px; font-size: 0.9rem;">閉じる</button>
+                      <button type="button" class="btn-primary" id="btn-hist-update-${index}" onclick="updateHistoryRecord(${index}, '${r.date}', ${r.greenWeight || 0}, event)" style="padding: 6px 16px; font-size: 0.9rem;">更新を保存</button>
+                    </div>
+
+                    <div class="history-details-item"><strong>温度プロファイル</strong></div>
+                    <div class="history-chart-container">
+                      <canvas id="historyChart-${index}"></canvas>
+                    </div>
+                  </div>
+                </div>
+              `;
+            });
+            list.innerHTML = html;
+          })
+          .withFailureHandler((error) => {
+            console.error("履歴取得エラー:", error);
+            list.innerHTML = `<div style="text-align:center; color:red;">エラーが発生しました。<br>${error.message || error}</div>`;
+          })
+          .getRoasts();
+      }
+
+      // Stores chart instances to avoid reusing rendering contexts improperly
+      const historyCharts = {};
+
+      // Close specifically via button
+      function closeHistoryDetails(index) {
+        document.getElementById(`history-details-${index}`).style.display = 'none';
+      }
+
+      function toggleHistoryDetails(index, tempLogJsonStr) {
+        const detailsDiv = document.getElementById(`history-details-${index}`);
+
+        if (detailsDiv.style.display === 'block') {
+          detailsDiv.style.display = 'none';
+        } else {
+          // Close others
+          document.querySelectorAll('.history-details').forEach(el => el.style.display = 'none');
+
+          detailsDiv.style.display = 'block';
+
+          // Render chart if data exists and hasn't been rendered yet
+          if (!historyCharts[index]) {
+            try {
+              const decodedStr = decodeURIComponent(tempLogJsonStr);
+              const tempLog = JSON.parse(decodedStr);
+              if (tempLog && tempLog.length > 0) {
+                const ctx = document.getElementById(`historyChart-${index}`).getContext('2d');
+                historyCharts[index] = new Chart(ctx, {
+                  type: 'line',
+                  data: {
+                    labels: tempLog.map(t => t.time),
+                    datasets: [{
+                      label: '温度 (°C)',
+                      data: tempLog.map(t => t.temp),
+                      borderColor: '#D2691E',
+                      tension: 0.4,
+                      fill: false,
+                      pointBackgroundColor: '#6F4E37'
+                    }]
+                  },
+                  options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                      legend: { display: false }
+                    },
+                    scales: {
+                      y: { beginAtZero: false } // Auto scale based on temp range
+                    }
+                  }
+                });
+              } else {
+                document.getElementById(`historyChart-${index}`).parentElement.innerHTML = '<span style="color:#888; font-size: 0.9rem;">ログなし</span>';
+              }
+            } catch (e) {
+              console.error('Error rendering chart', e);
+            }
+          }
+        }
+      }
+
+      function updateHistoryRecord(index, dateStr, greenWeight, event) {
+        event.stopPropagation(); // prevent card from collapsing
+
+        const roastedInput = document.getElementById(`hist-roasted-${index}`);
+        const memoInput = document.getElementById(`hist-memo-${index}`);
+        const btn = document.getElementById(`btn-hist-update-${index}`);
+
+        const roastedWeight = parseFloat(roastedInput.value);
+        const memo = memoInput.value.trim();
+
+        if (roastedInput.value !== '' && (isNaN(roastedWeight) || roastedWeight < 0)) {
+          alert('焙煎後重量には正しい数値を入力してください。');
+          return;
+        }
+
+        btn.disabled = true;
+        btn.innerText = '保存中...';
+
+        const updateData = {
+          date: dateStr,
+          roastedWeight: !isNaN(roastedWeight) ? roastedWeight : '',
+          memo: memo
+        };
+
+        google.script.run
+          .withSuccessHandler((response) => {
+            btn.disabled = false;
+            btn.innerText = '更新を保存';
+
+            if (response === 'Success' || (response && response.status === 'success')) {
+              alert('保存しました！');
+              // Update Yield locally if possible
+              if (!isNaN(roastedWeight) && roastedWeight > 0 && greenWeight > 0) {
+                const yieldPct = ((roastedWeight / greenWeight) * 100).toFixed(1);
+                document.getElementById(`hist-yield-row-${index}`).innerHTML = `<strong>歩留まり</strong> ${yieldPct}%`;
+              } else {
+                document.getElementById(`hist-yield-row-${index}`).innerHTML = `<strong>歩留まり</strong> -`;
+              }
+            } else {
+              alert('更新に失敗しました: ' + (response.message || response));
+            }
+          })
+          .withFailureHandler((err) => {
+            btn.disabled = false;
+            btn.innerText = '更新を保存';
+            alert('エラーにより保存できませんでした:\n' + err);
+          })
+          .updateRoastRecord(updateData);
+      }
+
+      // Initialize
+      window.onload = () => {
+        initChart();
+
+        // Apply initial values from CONFIG
+        if (CONFIG) {
+          if (CONFIG.defaultProcess) {
+            const processExt = document.getElementById('input-process');
+            if (processExt) processExt.value = CONFIG.defaultProcess;
+          }
+          if (CONFIG.defaultRoastLevel) {
+            const roastExt = document.getElementById('input-roastLevel');
+            if (roastExt) roastExt.value = CONFIG.defaultRoastLevel;
+          }
+        }
+
+        // Load history implicitly in background to populate the autocomplete datalist
+        loadHistory();
+
+        // Close keypad when clicking outside of it
+        document.getElementById('keypadModal').addEventListener('click', function (e) {
+          if (e.target === this) closeKeypad();
+        });
+      };
+    </script>
+  </body>
+</html>

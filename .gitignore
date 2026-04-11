@@ -1,0 +1,26 @@
+# バックアップファイル
+*.bak
+
+# スクリーンショット
+screenshot_*.png
+
+# VS Code ワークスペース設定
+*.code-workspace
+.vscode/
+
+# OS一時ファイル
+.DS_Store
+Thumbs.db
+
+# セキュリティ関連
+.env
+*.env.*
+*.key
+*.pem
+secrets/
+config.private.gs
+
+# 仕様書・ドキュメント関連
+docs/
+specification/
+memo/
