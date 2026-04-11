@@ -585,6 +585,10 @@
         color: #f1c40f;
         text-shadow: 0 0 10px rgba(241, 196, 15, 0.3);
       }
+      
+      .history-details .star {
+        font-size: 1.8rem;
+      }
     </style>
   </head>
 
@@ -622,6 +626,14 @@
                 onclick="resetTimer()"
               >
                 リセット
+              </button>
+              <button
+                id="btn-test-sound"
+                class="btn-secondary"
+                onclick="playBeep()"
+                style="background-color: #9ca3af;"
+              >
+                🔔 テスト音
               </button>
             </div>
 
@@ -1144,11 +1156,11 @@
       function startTimer() {
         if (isRunning) return;
 
-        // Ensure audio context is unlocked
+        // Ensure audio context is unlocked and resumed
         if (audioCtx.state === 'suspended') {
           audioCtx.resume();
         }
-        // Play a tiny silent sound to properly unlock audio context on mobile
+        // Play a tiny silent sound to properly unlock audio context on mobile/desktop
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         gain.gain.value = 0;
@@ -1199,7 +1211,7 @@
         }, 1000);
       }
 
-      function stopTimer() {
+      function stopTimer(showConfirm = true) {
         if (!isRunning) return;
         clearInterval(timerInterval);
         isRunning = false;
@@ -1210,17 +1222,19 @@
         // Fill Total Time
         document.getElementById('input-total-time').value = formatTime(seconds);
 
-        // Confirm save immediately after stopping
-        setTimeout(() => {
-          if (confirm("焙煎お疲れ様でした！ \n焙煎記録（温度やマイルストーン）を保存メモに残しますか？\n（[OK]を押すと入力欄へ移動します）")) {
-            // Scroll down to the form
-            document.getElementById('roastForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }
-        }, 100);
+        // Confirm save immediately after stopping (only if not a reset/auto-stop)
+        if (showConfirm) {
+          setTimeout(() => {
+            if (confirm("焙煎お疲れ様でした！ \n焙煎記録（温度やマイルストーン）を保存メモに残しますか？\n（[OK]を押すと入力欄へ移動します）")) {
+              // Scroll down to the form
+              document.getElementById('roastForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          }, 100);
+        }
       }
 
       function resetTimer() {
-        stopTimer();
+        stopTimer(false); // Do not show the "finish" confirm on manual reset or post-save reset
         releaseWakeLock();
         seconds = 0;
         timerStartTime = null;
@@ -1542,6 +1556,21 @@
         });
       }
 
+      function setHistoryRating(index, val) {
+        const ratingInput = document.getElementById(`hist-rating-${index}`);
+        if (!ratingInput) return;
+        ratingInput.value = val;
+        
+        const stars = document.querySelectorAll(`#star-rating-hist-${index} .star`);
+        stars.forEach((star, i) => {
+          if (i < val) {
+            star.classList.add('active');
+          } else {
+            star.classList.remove('active');
+          }
+        });
+      }
+
       // --- Bean Name Dropdown Logic ---
       function toggleBeanDropdown() {
         const menu = document.getElementById('bean-dropdown-menu');
@@ -1750,6 +1779,16 @@
                       <div class="history-details-item" id="hist-yield-row-${index}"><strong>歩留まり</strong> ${r.yieldPctStr ? r.yieldPctStr + '%' : '-'}</div>
                       <div class="history-details-item"><strong>合計時間</strong> ${formatTotalTime(r.totalTime)}</div>
                       <div class="history-details-item"><strong>フレーバー</strong> ${r.flavorNotes || '-'}</div>
+                      <div class="history-details-item" style="grid-column: span 2;">
+                        <strong>評価</strong>
+                        <input type="hidden" id="hist-rating-${index}" value="${r.rating || 0}">
+                        <div class="star-rating" id="star-rating-hist-${index}">
+                          ${[1, 2, 3, 4, 5].map(v => `
+                            <span class="star ${v <= (r.rating || 0) ? 'active' : ''}" 
+                                  onclick="setHistoryRating(${index}, ${v})">★</span>
+                          `).join('')}
+                        </div>
+                      </div>
                     </div>
 
                     <div class="history-details-item" style="margin-bottom: 15px;">
@@ -1848,7 +1887,8 @@
 
         const roastedWeight = parseFloat(roastedInput.value);
         const memo = memoInput.value.trim();
-
+        const ratingValue = parseInt(document.getElementById(`hist-rating-${index}`).value);
+        
         if (roastedInput.value !== '' && (isNaN(roastedWeight) || roastedWeight < 0)) {
           alert('焙煎後重量には正しい数値を入力してください。');
           return;
@@ -1860,7 +1900,8 @@
         const updateData = {
           date: dateStr,
           roastedWeight: !isNaN(roastedWeight) ? roastedWeight : '',
-          memo: memo
+          memo: memo,
+          rating: ratingValue
         };
 
         google.script.run
@@ -1868,16 +1909,23 @@
             btn.disabled = false;
             btn.innerText = '更新を保存';
 
-            if (response === 'Success' || (response && response.status === 'success')) {
-              alert('保存しました！');
-              // Update Yield locally if possible
-              if (!isNaN(roastedWeight) && roastedWeight > 0 && greenWeight > 0) {
-                const yieldPct = ((roastedWeight / greenWeight) * 100).toFixed(1);
-                document.getElementById(`hist-yield-row-${index}`).innerHTML = `<strong>歩留まり</strong> ${yieldPct}%`;
+              if (response === 'Success' || (response && response.status === 'success')) {
+                alert('保存しました！');
+                
+                // Update Yield locally if possible
+                if (!isNaN(roastedWeight) && roastedWeight > 0 && greenWeight > 0) {
+                  const yieldPct = ((roastedWeight / greenWeight) * 100).toFixed(1);
+                  document.getElementById(`hist-yield-row-${index}`).innerHTML = `<strong>歩留まり</strong> ${yieldPct}%`;
+                } else {
+                  document.getElementById(`hist-yield-row-${index}`).innerHTML = `<strong>歩留まり</strong> -`;
+                }
+
+                // Update Stars in header
+                const headerStars = document.querySelector(`#history-card-${index} .history-header div:last-child div:first-child`);
+                if (headerStars) {
+                  headerStars.innerText = '★'.repeat(ratingValue) + '☆'.repeat(5 - ratingValue);
+                }
               } else {
-                document.getElementById(`hist-yield-row-${index}`).innerHTML = `<strong>歩留まり</strong> -`;
-              }
-            } else {
               alert('更新に失敗しました: ' + (response.message || response));
             }
           })

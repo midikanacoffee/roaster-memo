@@ -168,6 +168,11 @@ function updateRoastRecord(updateData) {
     // K列: メモ (Memo) - Col 11
     sheet.getRange(targetRow, 11).setValue(updateData.memo);
     
+    // J列: 評価 (Rating) - Col 10
+    if (updateData.rating !== undefined) {
+      sheet.getRange(targetRow, 10).setValue(updateData.rating);
+    }
+    
     // M列: 歩留まり (Yield) - Col 13
     if (updateData.roastedWeight && greenWeight > 0) {
       const yieldPct = ((updateData.roastedWeight / greenWeight) * 100).toFixed(1);
