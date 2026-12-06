@@ -589,6 +589,114 @@
       .history-details .star {
         font-size: 1.8rem;
       }
+
+      /* Bean Reference Summary */
+      .bean-summary-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      @media (max-width: 520px) {
+        .bean-summary-grid {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+      .bean-summary-stat {
+        background: #ffffff;
+        border: 1px solid #eadfd6;
+        border-radius: 8px;
+        padding: 8px 10px;
+        text-align: center;
+      }
+      .bean-summary-stat-label {
+        font-size: 0.72rem;
+        color: #777;
+        margin-bottom: 2px;
+      }
+      .bean-summary-stat-value {
+        font-size: 0.95rem;
+        font-weight: bold;
+        color: var(--primary-color);
+      }
+      .bean-highlight-card {
+        background: #ffffff;
+        border: 1px solid #e6d6c8;
+        border-left: 4px solid var(--accent-color);
+        border-radius: 8px;
+        padding: 10px 12px;
+        margin-bottom: 10px;
+        font-size: 0.88rem;
+      }
+      .bean-highlight-card.is-latest {
+        border-left-color: var(--secondary-color);
+      }
+      .bean-highlight-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 6px;
+      }
+      .bean-badge {
+        display: inline-block;
+        font-size: 0.75rem;
+        font-weight: bold;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: #fff1e6;
+        color: var(--accent-color);
+      }
+      .bean-badge.is-latest {
+        background: #f3ece7;
+        color: var(--primary-color);
+      }
+      .bean-meta-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        font-size: 0.8rem;
+        color: #555;
+        margin-bottom: 6px;
+      }
+      .bean-memo-box {
+        white-space: pre-wrap;
+        color: #444;
+        background: #fafafa;
+        padding: 8px;
+        border-radius: 6px;
+        border: 1px solid #eee;
+        font-size: 0.86rem;
+        line-height: 1.45;
+      }
+      .bean-history-toggle {
+        width: 100%;
+        background: #f5ede6;
+        color: var(--primary-color);
+        border: 1px solid #e0cfc2;
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 0.85rem;
+        font-weight: bold;
+        cursor: pointer;
+        text-align: center;
+        margin-top: 4px;
+      }
+      .bean-history-toggle:hover {
+        background: #ecdfd3;
+      }
+      .bean-history-list {
+        display: none;
+        margin-top: 10px;
+        max-height: 280px;
+        overflow-y: auto;
+        border-top: 1px solid #eadfd6;
+        padding-top: 6px;
+      }
+      .bean-history-list.open {
+        display: block;
+      }
     </style>
   </head>
 
@@ -831,8 +939,8 @@
             
             <!-- Past Memo Reference Section -->
             <div id="bean-history-reference" class="card" style="display: none; border: 2px solid var(--secondary-color); background-color: #fff9f5;">
-              <h3 style="margin-top: 0; font-size: 1.1rem; color: var(--primary-color);">📖 前回の焙煎メモ</h3>
-              <div id="bean-history-content" style="max-height: 300px; overflow-y: auto;">
+              <h3 style="margin-top: 0; font-size: 1.1rem; color: var(--primary-color);">📖 過去の焙煎サマリー</h3>
+              <div id="bean-history-content">
                 <!-- Content injected via JS -->
               </div>
             </div>
@@ -1595,6 +1703,108 @@
         updateBeanReference(name);
       }
 
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatRoastDate(dateVal) {
+        if (!dateVal) return 'N/A';
+        try {
+          return new Date(dateVal).toLocaleDateString();
+        } catch (e) {
+          return 'N/A';
+        }
+      }
+
+      function buildBeanSummaryStats(matches) {
+        const rated = matches.filter(m => Number(m.rating) > 0);
+        const avgRatingText = rated.length > 0
+          ? `★${(rated.reduce((sum, m) => sum + Number(m.rating), 0) / rated.length).toFixed(1)} (${rated.length}件)`
+          : '未評価';
+
+        const levelCounts = {};
+        matches.forEach(m => {
+          const lvl = m.roastLevel || '未設定';
+          levelCounts[lvl] = (levelCounts[lvl] || 0) + 1;
+        });
+        const topRoastLevel = Object.entries(levelCounts)
+          .sort((a, b) => b[1] - a[1])[0]?.[0] || '-';
+
+        return {
+          count: matches.length,
+          avgRatingText,
+          topRoastLevel
+        };
+      }
+
+      function pickBestRoast(matches) {
+        let best = null;
+        let bestRating = 0;
+        matches.forEach(m => {
+          const r = Number(m.rating) || 0;
+          if (r > bestRating) {
+            bestRating = r;
+            best = m;
+          }
+        });
+        return best;
+      }
+
+      function renderBeanHighlightCard(roast, badgeText, isLatestStyle) {
+        const d = formatRoastDate(roast.date);
+        const rating = Number(roast.rating) || 0;
+        const stars = '★'.repeat(rating) + '☆'.repeat(5 - rating);
+
+        const metaItems = [];
+        if (roast.roastLevel) metaItems.push(`<span><strong>焙煎度:</strong> ${escapeHtml(roast.roastLevel)}</span>`);
+        if (roast.totalTime) metaItems.push(`<span><strong>時間:</strong> ${escapeHtml(roast.totalTime)}</span>`);
+        if (roast.milestones && roast.milestones.crack1Start) {
+          metaItems.push(`<span><strong>1C:</strong> ${escapeHtml(roast.milestones.crack1Start)}</span>`);
+        }
+        if (roast.milestones && roast.milestones.crack2Start) {
+          metaItems.push(`<span><strong>2C:</strong> ${escapeHtml(roast.milestones.crack2Start)}</span>`);
+        }
+        if (roast.yieldPctStr !== undefined && roast.yieldPctStr !== '') {
+          metaItems.push(`<span><strong>歩留:</strong> ${escapeHtml(roast.yieldPctStr)}%</span>`);
+        }
+
+        const flavorHtml = roast.flavorNotes
+          ? `<div style="font-size: 0.8rem; color: #666; margin-bottom: 6px;"><strong>フレーバー:</strong> ${escapeHtml(roast.flavorNotes)}</div>`
+          : '';
+
+        return `
+          <div class="bean-highlight-card ${isLatestStyle ? 'is-latest' : ''}">
+            <div class="bean-highlight-header">
+              <div>
+                <span class="bean-badge ${isLatestStyle ? 'is-latest' : ''}">${escapeHtml(badgeText)}</span>
+                <span style="font-weight: bold; color: var(--primary-color); margin-left: 6px;">${escapeHtml(d)}</span>
+              </div>
+              <span style="color: var(--accent-color); font-weight: bold;">${stars}</span>
+            </div>
+            <div class="bean-meta-row">${metaItems.join('')}</div>
+            ${flavorHtml}
+            <div class="bean-memo-box">${escapeHtml(roast.memo || '（メモなし）')}</div>
+          </div>
+        `;
+      }
+
+      function toggleBeanHistoryList() {
+        const list = document.getElementById('bean-history-all-list');
+        const btn = document.getElementById('bean-history-toggle-btn');
+        if (!list || !btn) return;
+        const isOpen = list.classList.toggle('open');
+        const total = btn.getAttribute('data-count') || '';
+        btn.textContent = isOpen
+          ? `▲ 過去の全履歴を閉じる (${total}件)`
+          : `▼ 過去の全履歴を見る (${total}件)`;
+      }
+
       function updateBeanReference(beanName) {
         const refDiv = document.getElementById('bean-history-reference');
         const contentDiv = document.getElementById('bean-history-content');
@@ -1611,22 +1821,65 @@
         }
         
         refDiv.style.display = 'block';
-        refDiv.querySelector('h3').innerHTML = `📖 ${beanName} の過去のメモ (${matches.length}回)`;
-        
-        contentDiv.innerHTML = matches.map(m => {
-          let d = 'N/A';
-          try { d = m.date ? new Date(m.date).toLocaleDateString() : 'N/A'; } catch(e){}
+        refDiv.querySelector('h3').textContent = `📖 ${beanName} の過去サマリー (${matches.length}回)`;
+
+        const stats = buildBeanSummaryStats(matches);
+        const latest = matches[0];
+        const best = pickBestRoast(matches);
+
+        const summaryHtml = `
+          <div class="bean-summary-grid">
+            <div class="bean-summary-stat">
+              <div class="bean-summary-stat-label">焙煎回数</div>
+              <div class="bean-summary-stat-value">${stats.count}回</div>
+            </div>
+            <div class="bean-summary-stat">
+              <div class="bean-summary-stat-label">平均評価</div>
+              <div class="bean-summary-stat-value">${escapeHtml(stats.avgRatingText)}</div>
+            </div>
+            <div class="bean-summary-stat">
+              <div class="bean-summary-stat-label">主な焙煎度</div>
+              <div class="bean-summary-stat-value">${escapeHtml(stats.topRoastLevel)}</div>
+            </div>
+          </div>
+        `;
+
+        let highlightsHtml = '';
+        if (best && best === latest) {
+          highlightsHtml += renderBeanHighlightCard(best, '🏆 ベスト＆前回', false);
+        } else {
+          if (best) {
+            highlightsHtml += renderBeanHighlightCard(best, '🏆 ベスト回', false);
+          }
+          highlightsHtml += renderBeanHighlightCard(latest, '🕒 前回（最新）', true);
+        }
+
+        const allListItemsHtml = matches.map(m => {
+          const d = formatRoastDate(m.date);
+          const rating = Number(m.rating) || 0;
+          const timeInfo = m.totalTime ? ` / ${escapeHtml(m.totalTime)}` : '';
           return `
-            <div style="border-bottom: 1px solid #eee; padding: 12px 0; font-size: 0.9rem;">
-              <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
-                <span style="font-weight: bold; color: var(--primary-color);">${d}</span>
-                <span style="color: var(--accent-color); font-weight: bold;">${'★'.repeat(m.rating)}${'☆'.repeat(5 - m.rating)}</span>
+            <div style="border-bottom: 1px solid #eee; padding: 10px 0; font-size: 0.88rem;">
+              <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                <span style="font-weight: bold; color: var(--primary-color);">${escapeHtml(d)}</span>
+                <span style="color: var(--accent-color); font-weight: bold;">${'★'.repeat(rating)}${'☆'.repeat(5 - rating)}</span>
               </div>
-              <div style="margin-bottom: 4px;"><strong>焙煎度:</strong> ${m.roastLevel}</div>
-              <div style="white-space: pre-wrap; color: #555; background: #fff; padding: 8px; border-radius: 4px; border: 1px inset #f0f0f0;">${m.memo || '（メモなし）'}</div>
+              <div style="margin-bottom: 4px; font-size: 0.82rem; color: #555;"><strong>焙煎度:</strong> ${escapeHtml(m.roastLevel)}${timeInfo}</div>
+              <div class="bean-memo-box">${escapeHtml(m.memo || '（メモなし）')}</div>
             </div>
           `;
         }).join('');
+
+        const toggleSectionHtml = matches.length > 1 ? `
+          <button type="button" id="bean-history-toggle-btn" class="bean-history-toggle" data-count="${matches.length}" onclick="toggleBeanHistoryList()">
+            ▼ 過去の全履歴を見る (${matches.length}件)
+          </button>
+          <div id="bean-history-all-list" class="bean-history-list">
+            ${allListItemsHtml}
+          </div>
+        ` : '';
+
+        contentDiv.innerHTML = summaryHtml + highlightsHtml + toggleSectionHtml;
       }
 
       // --- Origin Dropdown Logic ---
